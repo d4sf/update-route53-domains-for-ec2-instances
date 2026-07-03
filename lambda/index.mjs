@@ -1,10 +1,31 @@
+import { EC2Client, DescribeInstancesCommand } from "@aws-sdk/client-ec2";
+
 console.log('Loading function');
 
+const getInstanceId = (event) => {
+    return event?.detail?.["instance-id"];
+}
+
+const fetchInstanceInfo = async (instanceId) => {
+    const client = new EC2Client({ region: "us-east-1" });
+    const command = new DescribeInstancesCommand({
+        InstanceIds: [instanceId]
+    });
+    const response = await client.send(command);
+
+    console.log("response", response);
+
+    return response;
+}
+
 export const handler = async (event, context) => {
-    //console.log('Received event:', JSON.stringify(event, null, 2));
-    console.log('value1 =', event.key1);
-    console.log('value2 =', event.key2);
-    console.log('value3 =', event.key3);
-    return event.key1;  // Echo back the first key value
-    // throw new Error('Something went wrong');
+    console.log('event', event.detail);
+
+    const instanceId = getInstanceId(event);
+
+    if (!instanceId) {
+        throw new Error("Invalid event: No instance or instaceId given");
+    }
+
+    await fetchInstanceInfo(instanceId);
 };
