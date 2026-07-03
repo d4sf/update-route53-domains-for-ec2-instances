@@ -2,6 +2,7 @@ import * as cdk from 'aws-cdk-lib/core';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as targets from 'aws-cdk-lib/aws-events-targets';
 import * as events from 'aws-cdk-lib/aws-events';
+import * as iam from 'aws-cdk-lib/aws-iam';
 import { Construct } from 'constructs';
 import * as path from 'path';
 // import * as sqs from 'aws-cdk-lib/aws-sqs';
@@ -26,6 +27,13 @@ export class UpdateRoute53DomainsForEc2InstancesStack extends cdk.Stack {
         APP_ENV: 'production',
       }
     });
+
+    // Add policies to the Lambda function to allow it to describe EC2 instances
+    monitorLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['ec2:DescribeInstances'],
+      resources: ['*'], // DescribeInstances does not support resource-level permissions, so we use '*' here
+      effect: iam.Effect.ALLOW,
+    }));
 
     // EventBridge rule to trigger the Lambda function when an EC2 instance changes state to 'running'
     const ec2Rule = new events.Rule(this, 'Ec2RunningRule', {
