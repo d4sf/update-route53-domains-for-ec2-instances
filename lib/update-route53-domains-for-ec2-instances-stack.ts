@@ -1,3 +1,6 @@
+import * as dotenv from 'dotenv';
+dotenv.config();
+
 import * as cdk from 'aws-cdk-lib/core';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as targets from 'aws-cdk-lib/aws-events-targets';
@@ -7,7 +10,13 @@ import { Construct } from 'constructs';
 import * as path from 'path';
 // import * as sqs from 'aws-cdk-lib/aws-sqs';
 
-const hostedZoneIdsStr = process.env.HOSTED_ZONE_IDS || '';
+
+const hostedZoneIdsStr = process.env.HOSTED_ZONE_IDS;
+
+if (!hostedZoneIdsStr) {
+  throw new Error("Env variable HOSTED_ZONE_IDS is not defined.");
+}
+
 const hostedZoneArns = hostedZoneIdsStr
   .split(',')
   .map(id => id.trim())
