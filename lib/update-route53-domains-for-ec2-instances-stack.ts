@@ -7,16 +7,16 @@ import { Construct } from 'constructs';
 import * as path from 'path';
 // import * as sqs from 'aws-cdk-lib/aws-sqs';
 
+const hostedZoneIdsStr = process.env.HOSTED_ZONE_IDS || '';
+const hostedZoneArns = hostedZoneIdsStr
+  .split(',')
+  .map(id => id.trim())
+  .filter(id => id.length > 0)
+  .map(id => `arn:aws:route53:::hostedzone/${id}`);
+
 export class UpdateRoute53DomainsForEc2InstancesStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
     super(scope, id, props);
-
-    // The code that defines your stack goes here
-
-    // example resource
-    // const queue = new sqs.Queue(this, 'UpdateRoute53DomainsForEc2InstancesQueue', {
-    //   visibilityTimeout: cdk.Duration.seconds(300)
-    // });
 
     // lambda function to monitor EC2 instances and update Route53 domains
     const monitorLambda = new lambda.Function(this, 'Ec2MonitorFunction', {
@@ -25,6 +25,7 @@ export class UpdateRoute53DomainsForEc2InstancesStack extends cdk.Stack {
       code: lambda.Code.fromAsset(path.join(__dirname, '../lambda')), // directory route
       environment: {
         APP_ENV: 'production',
+        HOSTED_ZONE_IDS: process.env.HOSTED_ZONE_IDS || '',
       }
     });
 
@@ -32,6 +33,20 @@ export class UpdateRoute53DomainsForEc2InstancesStack extends cdk.Stack {
     monitorLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['ec2:DescribeInstances'],
       resources: ['*'], // DescribeInstances does not support resource-level permissions, so we use '*' here
+      effect: iam.Effect.ALLOW,
+    }));
+
+    if (hostedZoneArns.length > 0) {
+      monitorLambda.addToRolePolicy(new iam.PolicyStatement({
+        actions: ['route53:ChangeResourceRecordSets'],
+        resources: hostedZoneArns,
+        effect: iam.Effect.ALLOW,
+      }));
+    }
+
+    monitorLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['route53:ListHostedZones'],
+      resources: ['*'],
       effect: iam.Effect.ALLOW,
     }));
 
