@@ -8,19 +8,20 @@ import * as events from 'aws-cdk-lib/aws-events';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import { Construct } from 'constructs';
 import * as path from 'path';
+import { Instance, InstancesData } from '../types';
 // import * as sqs from 'aws-cdk-lib/aws-sqs';
 
+const base64String = process.env.INSTANCES_DATA_BASE64;
+const jsonString = Buffer.from(base64String || '', 'base64').toString('utf-8');
+const instancesArr: InstancesData = JSON.parse(jsonString);
+const hostedZoneIds = instancesArr.map((instance: Instance) => instance.hostedZoneId);
 
-const hostedZoneIdsStr = process.env.HOSTED_ZONE_IDS;
-
-if (!hostedZoneIdsStr) {
-  throw new Error("Env variable HOSTED_ZONE_IDS is not defined.");
+if (!hostedZoneIds) {
+  throw new Error("No hosted zones provided.");
 }
 
-const hostedZoneArns = hostedZoneIdsStr
-  .split(',')
-  .map(id => id.trim())
-  .filter(id => id.length > 0)
+const hostedZoneArns = hostedZoneIds
+  .filter((id): id is string => !!id)
   .map(id => `arn:aws:route53:::hostedzone/${id}`);
 
 export class UpdateRoute53DomainsForEc2InstancesStack extends cdk.Stack {
@@ -34,7 +35,7 @@ export class UpdateRoute53DomainsForEc2InstancesStack extends cdk.Stack {
       code: lambda.Code.fromAsset(path.join(__dirname, '../lambda')), // directory route
       environment: {
         APP_ENV: 'production',
-        HOSTED_ZONE_IDS: process.env.HOSTED_ZONE_IDS || '',
+        INSTANCES_DATA_BASE64: process.env.INSTANCES_DATA_BASE64 || '',
       }
     });
 
